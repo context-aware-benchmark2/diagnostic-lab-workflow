@@ -1,0 +1,58 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Manifest — Diagnostic Lab Workflow</title>
+  <link rel="stylesheet" href="/styles.css" />
+</head>
+<body>
+  <header class="topbar">
+    <div class="brand">Diagnostic Lab Workflow</div>
+    <div>
+      <span id="who" style="margin-right:14px;font-size:13px;"></span>
+      <a href="#" class="link" style="color:#cfe0f5" onclick="logout()">Sign out</a>
+    </div>
+  </header>
+  <nav class="tabs" id="nav"></nav>
+  <main>
+    <div class="card">
+      <h2>Sample / Result Manifest</h2>
+      <p class="hint">Consolidated export of samples and their results.</p>
+      <button id="generate">Generate manifest</button>
+      <div id="msg"></div>
+    </div>
+    <div class="card" id="resultCard" style="display:none;">
+      <h2>Manifest Entries</h2>
+      <table>
+        <thead>
+          <tr><th>Sample</th><th>Patient</th><th>MRN</th><th>Analyte</th><th>Value</th><th>Flag</th></tr>
+        </thead>
+        <tbody id="rows"></tbody>
+      </table>
+    </div>
+  </main>
+  <script src="/app.js"></script>
+  <script>
+    requireSession();
+    renderNav("reports.html");
+    document.getElementById("generate").addEventListener("click", async () => {
+      const res = await fetch("/reports/manifest", { headers: authHeaders() });
+      const data = await res.json();
+      document.getElementById("resultCard").style.display = "block";
+      document.getElementById("rows").innerHTML = data.entries
+        .map(
+          (e) => `<tr>
+            <td>${e.sample_code}</td>
+            <td>${e.patient_name}</td>
+            <td>${e.patient_mrn}</td>
+            <td>${e.analyte || ""}</td>
+            <td>${e.value || ""}</td>
+            <td>${e.flag || ""}</td>
+          </tr>`
+        )
+        .join("");
+    });
+  </script>
+</body>
+</html>

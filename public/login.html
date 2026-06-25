@@ -1,0 +1,40 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Diagnostic Lab Workflow — Sign in</title>
+  <link rel="stylesheet" href="/styles.css" />
+</head>
+<body>
+  <div class="login-wrap">
+    <div class="brand-title">Diagnostic Lab Workflow</div>
+    <div class="brand-sub">Laboratory Operations Console</div>
+    <div class="card">
+      <label for="username">Username</label>
+      <input id="username" type="text" autocomplete="username" />
+      <label for="password">Password</label>
+      <input id="password" type="password" autocomplete="current-password" />
+      <button id="signin">Sign in</button>
+      <div id="msg"></div>
+    </div>
+  </div>
+  <script src="/app.js"></script>
+  <script>
+    document.getElementById("signin").addEventListener("click", async () => {
+      const username = document.getElementById("username").value.trim();
+      const password = document.getElementById("password").value;
+      const msg = document.getElementById("msg");
+      const { status, data } = await apiPost("/api/auth/login", { username, password });
+      if (status === 200) {
+        localStorage.setItem("labToken", data.token);
+        localStorage.setItem("labTechnician", JSON.stringify(data.technician));
+        window.location.href = "/dashboard.html";
+      } else {
+        msg.className = "notice err";
+        msg.textContent = data.error || "Sign in failed.";
+      }
+    });
+  </script>
+</body>
+</html>

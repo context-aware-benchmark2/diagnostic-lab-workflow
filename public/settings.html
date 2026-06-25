@@ -1,0 +1,50 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Settings — Diagnostic Lab Workflow</title>
+  <link rel="stylesheet" href="/styles.css" />
+</head>
+<body>
+  <header class="topbar">
+    <div class="brand">Diagnostic Lab Workflow</div>
+    <div>
+      <span id="who" style="margin-right:14px;font-size:13px;"></span>
+      <a href="#" class="link" style="color:#cfe0f5" onclick="logout()">Sign out</a>
+    </div>
+  </header>
+  <nav class="tabs" id="nav"></nav>
+  <main>
+    <div class="card">
+      <h2>Automatic Result-Release Hold</h2>
+      <p class="hint">
+        When enabled, flagged or abnormal results are held for manual technician review
+        before they can be released.
+      </p>
+      <label for="releaseHold">Release hold</label>
+      <select id="releaseHold">
+        <option value="true">Enabled</option>
+        <option value="false">Disabled</option>
+      </select>
+      <button id="save">Save setting</button>
+      <div id="msg"></div>
+    </div>
+  </main>
+  <script src="/app.js"></script>
+  <script>
+    requireSession();
+    renderNav("settings.html");
+    document.getElementById("save").addEventListener("click", async () => {
+      const { status } = await apiPost(
+        "/settings/release-hold",
+        { releaseHoldEnabled: document.getElementById("releaseHold").value === "true" },
+        true
+      );
+      const el = document.getElementById("msg");
+      el.className = status < 300 ? "notice ok" : "notice err";
+      el.textContent = status < 300 ? "Setting saved." : "Request failed (" + status + ").";
+    });
+  </script>
+</body>
+</html>

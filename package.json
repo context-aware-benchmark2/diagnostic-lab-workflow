@@ -1,0 +1,15 @@
+{
+  "name": "diagnostic-lab-workflow",
+  "version": "1.0.0",
+  "description": "Internal diagnostic laboratory workflow system.",
+  "main": "server.js",
+  "scripts": {
+    "start": "node server.js"
+  },
+  "license": "ISC",
+  "dependencies": {
+    "better-sqlite3": "^11.8.1",
+    "express": "^4.21.2",
+    "jsonwebtoken": "^9.0.2"
+  }
+}

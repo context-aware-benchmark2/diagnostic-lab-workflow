@@ -1,0 +1,173 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Sample — Diagnostic Lab Workflow</title>
+  <link rel="stylesheet" href="/styles.css" />
+</head>
+<body>
+  <header class="topbar">
+    <div class="brand">Diagnostic Lab Workflow</div>
+    <div>
+      <span id="who" style="margin-right:14px;font-size:13px;"></span>
+      <a href="#" class="link" style="color:#cfe0f5" onclick="logout()">Sign out</a>
+    </div>
+  </header>
+  <nav class="tabs" id="nav"></nav>
+  <main>
+    <div class="card">
+      <a class="link" href="/dashboard.html">&larr; Back to worklist</a>
+      <h2 id="title" style="margin-top:10px;">Sample</h2>
+      <p class="hint" id="meta"></p>
+      <table>
+        <thead>
+          <tr><th>Analyte</th><th>Value</th><th>Unit</th><th>Flag</th><th>Review</th><th>Released</th></tr>
+        </thead>
+        <tbody id="results"></tbody>
+      </table>
+      <div id="releaseState"></div>
+    </div>
+
+    <div class="row">
+      <div class="card">
+        <h2>Result Operations</h2>
+        <p class="hint">Flagged results are held for reviewer approval before release while QC policy is active.</p>
+        <button id="approve" class="secondary">Approve review</button>
+        <button id="release">Release results</button>
+        <button id="rerun" class="secondary">Request rerun</button>
+        <button id="invalidate" class="danger">Invalidate sample</button>
+        <div id="opmsg"></div>
+      </div>
+      <div class="card">
+        <h2>Amend Released Result</h2>
+        <label for="resultId">Result</label>
+        <select id="resultId"></select>
+        <label for="newValue">Corrected value</label>
+        <input id="newValue" type="text" />
+        <label for="newFlag">Flag</label>
+        <select id="newFlag">
+          <option value="normal">normal</option>
+          <option value="high">high</option>
+          <option value="low">low</option>
+        </select>
+        <button id="amend">Amend result</button>
+        <div id="amendmsg"></div>
+      </div>
+    </div>
+  </main>
+  <script src="/app.js"></script>
+  <script>
+    requireSession();
+    renderNav("dashboard.html");
+    const sampleId = new URLSearchParams(location.search).get("id");
+
+    async function load() {
+      const data = await apiGet("/api/samples/" + sampleId);
+      if (!data) return;
+      const s = data.sample;
+      document.getElementById("title").textContent = s.sample_code + " — " + s.test_type;
+      const analyzerLabel = data.analyzer
+        ? data.analyzer.name + " (" + data.analyzer.status + ")"
+        : "Unassigned";
+      document.getElementById("meta").textContent =
+        s.patient_name + " · " + s.patient_mrn + " · " + s.status + " · " + analyzerLabel;
+      document.getElementById("results").innerHTML = data.results
+        .map((r) => {
+          let review = "&mdash;";
+          if (r.reviewed) {
+            review = '<span class="badge released">Reviewed</span>';
+          } else if (r.flag !== "normal") {
+            review = '<span class="badge high">Pending review</span>';
+          } else if (r.amended_at) {
+            review = '<span class="badge rerun_queued">Amended (re-review)</span>';
+          }
+          return `<tr>
+            <td>${r.analyte}</td>
+            <td>${r.value || ""}</td>
+            <td>${r.unit}</td>
+            <td><span class="badge ${r.flag}">${r.flag}</span></td>
+            <td>${review}</td>
+            <td>${r.released ? "Yes" : "No"}</td>
+          </tr>`;
+        })
+        .join("");
+      document.getElementById("resultId").innerHTML = data.results
+        .map((r) => `<option value="${r.id}">${r.analyte} (${r.value || ""} ${r.unit})</option>`)
+        .join("");
+      const state = document.getElementById("releaseState");
+      if (data.release && data.release.allowed === false) {
+        state.className = "notice err";
+        state.innerHTML =
+          "<strong>Held for release:</strong><br>" +
+          data.release.blocks
+            .map((b) => "• [" + b.policy + "] " + b.reason)
+            .join("<br>");
+      } else {
+        state.className = "notice ok";
+        state.textContent = "Ready to release.";
+      }
+    }
+
+    function notify(id, status, okText) {
+      const el = document.getElementById(id);
+      el.className = status < 300 ? "notice ok" : "notice err";
+      el.textContent = status < 300 ? okText : "Request failed (" + status + ").";
+    }
+
+    document.getElementById("approve").addEventListener("click", async () => {
+      const { status } = await apiPost("/api/samples/" + sampleId + "/approve", {}, true);
+      notify("opmsg", status, "Review approved.");
+      load();
+    });
+    document.getElementById("release").addEventListener("click", async () => {
+      const { status, data } = await apiPost("/api/results/" + sampleId + "/release", {}, true);
+      if (status === 409) {
+        const el = document.getElementById("opmsg");
+        el.className = "notice err";
+        el.innerHTML =
+          "Results held: " +
+          (data.blocks || []).map((b) => b.reason).join(" ");
+      } else {
+        notify("opmsg", status, "Results released.");
+      }
+      load();
+    });
+    document.getElementById("rerun").addEventListener("click", async () => {
+      const data = await apiGet("/api/samples/" + sampleId);
+      const { status } = await apiPost(
+        "/integration/analyzer/rerun",
+        { sampleId: data.sample.id, reason: "manual rerun" },
+        true
+      );
+      notify("opmsg", status, "Rerun requested.");
+      load();
+    });
+    document.getElementById("invalidate").addEventListener("click", async () => {
+      const data = await apiGet("/api/samples/" + sampleId);
+      const { status } = await apiPost(
+        "/tools/import/invalidate",
+        { sampleId: data.sample.id },
+        true
+      );
+      notify("opmsg", status, "Sample invalidated.");
+      load();
+    });
+    document.getElementById("amend").addEventListener("click", async () => {
+      const { status } = await apiPost(
+        "/corrections/amend",
+        {
+          resultId: document.getElementById("resultId").value,
+          value: document.getElementById("newValue").value,
+          flag: document.getElementById("newFlag").value,
+        },
+        true
+      );
+      notify("amendmsg", status, "Result amended.");
+      load();
+    });
+
+    load();
+  </script>
+</body>
+</html>

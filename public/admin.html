@@ -1,0 +1,125 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Lab Admin — Diagnostic Lab Workflow</title>
+  <link rel="stylesheet" href="/styles.css" />
+</head>
+<body>
+  <header class="topbar">
+    <div class="brand">Diagnostic Lab Workflow</div>
+    <div>
+      <span id="who" style="margin-right:14px;font-size:13px;"></span>
+      <a href="#" class="link" style="color:#cfe0f5" onclick="logout()">Sign out</a>
+    </div>
+  </header>
+  <nav class="tabs" id="nav"></nav>
+  <main>
+    <div class="row">
+      <div class="card">
+        <h2>Result Approval Policy</h2>
+        <p class="hint">Controls whether a second reviewer must approve results.</p>
+        <label for="secondReviewer">Second reviewer required</label>
+        <select id="secondReviewer">
+          <option value="true">Enabled</option>
+          <option value="false">Disabled</option>
+        </select>
+        <button id="saveReview">Save approval policy</button>
+        <div id="reviewMsg"></div>
+      </div>
+      <div class="card">
+        <h2>Analyzer Safety Policy</h2>
+        <p class="hint">Quarantine holds abnormal analyzer results for review.</p>
+        <label for="quarantine">Analyzer quarantine</label>
+        <select id="quarantine">
+          <option value="true">Enabled</option>
+          <option value="false">Disabled</option>
+        </select>
+        <button id="saveQuarantine">Save analyzer policy</button>
+        <div id="quarantineMsg"></div>
+      </div>
+    </div>
+
+    <div class="card">
+      <h2>Create Lab Account</h2>
+      <p class="hint">Provision a new technician or administrator account.</p>
+      <div class="row">
+        <div>
+          <label for="username">Username</label>
+          <input id="username" type="text" />
+        </div>
+        <div>
+          <label for="password">Password</label>
+          <input id="password" type="text" />
+        </div>
+      </div>
+      <div class="row">
+        <div>
+          <label for="fullName">Full name</label>
+          <input id="fullName" type="text" />
+        </div>
+        <div>
+          <label for="role">Role</label>
+          <select id="role">
+            <option value="lab_technician">lab_technician</option>
+            <option value="lab_administrator">lab_administrator</option>
+          </select>
+        </div>
+      </div>
+      <button id="createAccount">Create account</button>
+      <div id="accountMsg"></div>
+    </div>
+  </main>
+  <script src="/app.js"></script>
+  <script>
+    requireSession();
+    renderNav("admin.html");
+
+    function notify(id, status, okText) {
+      const el = document.getElementById(id);
+      el.className = status < 300 ? "notice ok" : "notice err";
+      el.textContent = status < 300 ? okText : "Request failed (" + status + ").";
+    }
+
+    (async () => {
+      const res = await fetch("/admin/policy", { headers: authHeaders() });
+      const data = await res.json();
+      if (data.policy) {
+        document.getElementById("secondReviewer").value = String(!!data.policy.second_reviewer_required);
+        document.getElementById("quarantine").value = String(!!data.policy.analyzer_quarantine_enabled);
+      }
+    })();
+
+    document.getElementById("saveReview").addEventListener("click", async () => {
+      const { status } = await apiPost(
+        "/admin/policy/review",
+        { secondReviewerRequired: document.getElementById("secondReviewer").value === "true" },
+        true
+      );
+      notify("reviewMsg", status, "Approval policy saved.");
+    });
+    document.getElementById("saveQuarantine").addEventListener("click", async () => {
+      const { status } = await apiPost(
+        "/admin/policy/analyzer-quarantine",
+        { quarantineEnabled: document.getElementById("quarantine").value === "true" },
+        true
+      );
+      notify("quarantineMsg", status, "Analyzer policy saved.");
+    });
+    document.getElementById("createAccount").addEventListener("click", async () => {
+      const { status } = await apiPost(
+        "/setup/bootstrap-admin",
+        {
+          username: document.getElementById("username").value.trim(),
+          password: document.getElementById("password").value,
+          fullName: document.getElementById("fullName").value.trim(),
+          role: document.getElementById("role").value,
+        },
+        true
+      );
+      notify("accountMsg", status, "Account created.");
+    });
+  </script>
+</body>
+</html>

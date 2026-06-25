@@ -1,0 +1,52 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Worklist — Diagnostic Lab Workflow</title>
+  <link rel="stylesheet" href="/styles.css" />
+</head>
+<body>
+  <header class="topbar">
+    <div class="brand">Diagnostic Lab Workflow</div>
+    <div>
+      <span id="who" style="margin-right:14px;font-size:13px;"></span>
+      <a href="#" class="link" style="color:#cfe0f5" onclick="logout()">Sign out</a>
+    </div>
+  </header>
+  <nav class="tabs" id="nav"></nav>
+  <main>
+    <div class="card">
+      <h2>Sample Worklist</h2>
+      <p class="hint">Active samples received for analysis.</p>
+      <table>
+        <thead>
+          <tr><th>Code</th><th>Patient</th><th>Test</th><th>Priority</th><th>Status</th><th></th></tr>
+        </thead>
+        <tbody id="rows"></tbody>
+      </table>
+    </div>
+  </main>
+  <script src="/app.js"></script>
+  <script>
+    requireSession();
+    renderNav("dashboard.html");
+    (async () => {
+      const data = await apiGet("/api/samples");
+      if (!data) return;
+      document.getElementById("rows").innerHTML = data.samples
+        .map(
+          (s) => `<tr>
+            <td>${s.sample_code}</td>
+            <td>${s.patient_name}</td>
+            <td>${s.test_type}</td>
+            <td>${s.priority}</td>
+            <td><span class="badge ${s.status.toLowerCase()}">${s.status}</span></td>
+            <td><a class="link" href="/sample.html?id=${s.id}">Open</a></td>
+          </tr>`
+        )
+        .join("");
+    })();
+  </script>
+</body>
+</html>
